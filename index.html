@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบรายงานผลการตรวจสอบหม้อแปลง</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+        .loader { border-top-color: #3498db; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <div class="max-w-lg mx-auto p-4">
+        <div class="bg-blue-600 rounded-t-2xl p-6 text-white shadow-lg text-center">
+            <i class="fas fa-bolt text-4xl mb-2"></i>
+            <h1 class="text-2xl font-semibold">Transformer Inspection</h1>
+            <p class="text-blue-100 text-sm">ระบบบันทึกผลการตรวจสอบหม้อแปลงไฟฟ้า</p>
+        </div>
+
+        <div class="bg-white rounded-b-2xl shadow-xl p-6">
+            <form id="inspectionForm" class="space-y-5">
+                
+                <div>
+                    <label class="block text-gray-700 font-medium mb-1">หมายเลขหม้อแปลง (ID)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                            <i class="fas fa-hashtag"></i>
+                        </span>
+                        <input type="text" name="trId" required
+                            class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                            placeholder="เช่น TR-2024-001">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-gray-700 font-medium mb-1">ผลการตรวจสอบ</label>
+                    <select name="status" required
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="ปกติ">✅ ปกติ (Normal)</option>
+                        <option value="ผิดปกติ">⚠️ ผิดปกติ (Abnormal)</option>
+                        <option value="ชำรุด">❌ ชำรุด (Defective)</option>
+                        <option value="รอซ่อมบำรุง">🔧 รอซ่อมบำรุง (Maintenance Required)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-gray-700 font-medium mb-1">พิกัดตำแหน่ง (GPS)</label>
+                    <div class="flex space-x-2">
+                        <input type="text" id="location" name="location" readonly required
+                            class="flex-1 px-4 py-3 bg-gray-100 border border-gray-300 rounded-lg text-sm text-gray-600 outline-none"
+                            placeholder="กดปุ่มเพื่อดึงพิกัด">
+                        <button type="button" onclick="getLocation()"
+                            class="bg-green-500 hover:bg-green-600 text-white px-4 rounded-lg transition">
+                            <i class="fas fa-location-dot"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-gray-700 font-medium mb-1">แนบรูปถ่ายหน้างาน</label>
+                    <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg hover:bg-gray-50 transition">
+                        <div class="space-y-1 text-center">
+                            <i class="fas fa-camera text-gray-400 text-3xl mb-2"></i>
+                            <div class="flex text-sm text-gray-600">
+                                <label for="file-upload" class="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500">
+                                    <span>ถ่ายรูปหรือเลือกไฟล์</span>
+                                    <input id="file-upload" name="image" type="file" accept="image/*" class="sr-only" required onchange="previewFile()">
+                                </label>
+                            </div>
+                            <p id="file-name" class="text-xs text-gray-500 italic mt-2"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" id="submitBtn"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition duration-300 transform active:scale-95">
+                    ส่งรายงานข้อมูล
+                </button>
+            </form>
+        </div>
+
+        <div id="statusMessage" class="hidden mt-4 p-4 rounded-lg text-center font-medium"></div>
+    </div>
+
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white p-5 rounded-xl flex flex-col items-center">
+            <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4"></div>
+            <p class="text-gray-700">กำลังบันทึกข้อมูล...</p>
+        </div>
+    </div>
+
+    <script>
+        // ฟังก์ชันดึงพิกัด GPS
+        function getLocation() {
+            const locInput = document.getElementById('location');
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    locInput.value = `${pos.coords.latitude}, ${pos.coords.longitude}`;
+                }, (err) => {
+                    alert("ไม่สามารถเข้าถึงตำแหน่งได้: " + err.message);
+                });
+            }
+        }
+
+        // แสดงชื่อไฟล์เมื่อเลือกรูป
+        function previewFile() {
+            const file = document.getElementById('file-upload').files[0];
+            document.getElementById('file-name').innerText = file ? `เลือกไฟล์แล้ว: ${file.name}` : "";
+        }
+
+        // ส่งข้อมูลไปยัง Google Apps Script
+        const scriptURL = 'https://script.google.com/macros/s/AKfycbwRwentCzC7Ssir1jpveWg0WwNEZoq4JfQNEkk69v-Ja71slLv2oa9j5DeqTSQIX3eX/exec'
+        const form = document.getElementById('inspectionForm');
+        const loading = document.getElementById('loadingOverlay');
+
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            loading.classList.remove('hidden');
+
+            const fileInput = document.getElementById('file-upload');
+            const reader = new FileReader();
+            const file = fileInput.files[0];
+
+            reader.onload = function() {
+                const base64Data = reader.result.split(',')[1];
+                const formData = {
+                    trId: form.trId.value,
+                    status: form.status.value,
+                    location: form.location.value,
+                    imageData: base64Data,
+                    imageName: file.name,
+                    mimeType: file.type
+                };
+
+                fetch(scriptURL, {
+                    method: 'POST',
+                    mode: 'no-cors', // สำคัญสำหรับ Web App
+                    cache: 'no-cache',
+                    body: JSON.stringify(formData)
+                })
+                .then(response => {
+                    loading.classList.add('hidden');
+                    alert('บันทึกข้อมูลสำเร็จแล้ว!');
+                    form.reset();
+                    document.getElementById('file-name').innerText = "";
+                })
+                .catch(error => {
+                    loading.classList.add('hidden');
+                    alert('เกิดข้อผิดพลาด: ' + error.message);
+                });
+            };
+            reader.readAsDataURL(file);
+        });
+    </script>
+</body>
+</html>
